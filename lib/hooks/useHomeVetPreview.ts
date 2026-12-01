@@ -57,10 +57,18 @@ export function useHomeVetPreview() {
         }
       }
 
-      // Prompts for location on first load so the map/list preview is
-      // populated right away — a no-op if permission was already
-      // granted/denied previously (the OS only shows the dialog once).
-      const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
+      // Check existing permission first so we don't re-prompt if already granted/blocked
+      const perm = await Location.getForegroundPermissionsAsync().catch(() => ({
+        status: 'undetermined' as const,
+        canAskAgain: true,
+      }));
+      let status: string = perm.status;
+      if (status !== 'granted' && perm.canAskAgain) {
+        const req = await Location.requestForegroundPermissionsAsync().catch(() => ({
+          status: 'denied' as const,
+        }));
+        status = req.status;
+      }
       if (status !== 'granted') {
         if (!cancelled) setLoading(false);
         return;

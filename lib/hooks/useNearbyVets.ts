@@ -410,7 +410,12 @@ export function useNearbyVets() {
     }
 
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const perm = await Location.getForegroundPermissionsAsync();
+      let status = perm.status;
+      if (status !== 'granted' && perm.canAskAgain) {
+        const req = await Location.requestForegroundPermissionsAsync();
+        status = req.status;
+      }
       if (status !== 'granted') {
         if (!usedCache) {
           setPermissionDenied(true);
