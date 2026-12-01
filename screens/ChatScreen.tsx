@@ -35,6 +35,7 @@ import { useSubscription } from '../lib/SubscriptionContext';
 import { LANG_LABELS } from '../lib/i18n';
 import { ThemeTokens } from '../lib/themes';
 import { useKeyboardFrame } from '../lib/hooks/useKeyboardHeight';
+import * as Clipboard from 'expo-clipboard';
 
 type Props = BottomTabScreenProps<RootTabParamList, 'Chat'> & {
   dogs: Dog[];
@@ -93,6 +94,20 @@ export default function ChatScreen({ dogs, selectedDogId, onSwipeBack, navigatio
   const bottomTabBarHeight = useBottomTabBarHeight();
   const { keyboardHeight, keyboardScreenY } = useKeyboardFrame();
   const isKeyboardVisible = keyboardHeight > 0;
+  const [copiedMessageIndex, setCopiedMessageIndex] = useState<number | null>(null);
+
+  async function handleCopyMessage(text: string, index: number) {
+    try {
+      await Clipboard.setStringAsync(text);
+      triggerLightHaptic();
+      setCopiedMessageIndex(index);
+      setTimeout(() => {
+        setCopiedMessageIndex((curr) => (curr === index ? null : curr));
+      }, 2000);
+    } catch {
+      /* ignore */
+    }
+  }
 
   const containerRef = useRef<View>(null);
   const [androidBottomPadding, setAndroidBottomPadding] = useState(0);
@@ -282,7 +297,7 @@ export default function ChatScreen({ dogs, selectedDogId, onSwipeBack, navigatio
             },
           ]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? bottomTabBarHeight : 0}
+          keyboardVerticalOffset={0}
         >
         <View style={styles.disclaimerBar}>
           <View style={styles.disclaimerIconBox}>
@@ -308,10 +323,36 @@ export default function ChatScreen({ dogs, selectedDogId, onSwipeBack, navigatio
               ]}
             >
               {m.role === 'user' ? (
-                <Text style={styles.bubbleTextUser}>{m.text}</Text>
+                <Text style={styles.bubbleTextUser} selectable={true}>{m.text}</Text>
               ) : (
                 <>
-                  <MarkdownText>{m.text}</MarkdownText>
+                  <MarkdownText selectable={true}>{m.text}</MarkdownText>
+                  {!m.isError ? (
+                    <View style={styles.bubbleActionRow}>
+                      <TouchableOpacity
+                        style={styles.copyBtn}
+                        onPress={() => handleCopyMessage(m.text, i)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        activeOpacity={0.7}
+                      >
+                        <Feather
+                          name={copiedMessageIndex === i ? 'check' : 'copy'}
+                          size={12}
+                          color={copiedMessageIndex === i ? theme.primary : theme.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.copyBtnText,
+                            copiedMessageIndex === i && { color: theme.primary, fontWeight: '700' },
+                          ]}
+                        >
+                          {copiedMessageIndex === i
+                            ? (t('common.copied') || 'Copied!')
+                            : (t('common.copy') || 'Copy')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
                   {m.isError && m.retryPrompt ? (
                     <TouchableOpacity
                       style={styles.retryBtn}
@@ -409,7 +450,7 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
     container: {
       flex: 1,
       backgroundColor: theme.background,
-      paddingTop: Platform.OS === 'ios' ? 56 : (StatusBar.currentHeight ?? 24) + 6,
+      paddingTop: Platform.OS === 'ios' ? 66 : (StatusBar.currentHeight ?? 24) + 6,
     },
     center: {
       flex: 1,
@@ -491,6 +532,29 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
       fontSize: 15,
       lineHeight: 21,
       fontWeight: '500',
+    },
+    bubbleActionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      marginTop: 8,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+    },
+    copyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 3,
+      paddingHorizontal: 8,
+      borderRadius: 8,
+      backgroundColor: theme.surfaceAlt,
+    },
+    copyBtnText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.textMuted,
     },
     retryBtn: {
       flexDirection: 'row',

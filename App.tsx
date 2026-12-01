@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, Linking, Alert } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Linking, Alert, StatusBar as RNStatusBar } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabase';
@@ -130,7 +131,7 @@ function AuthedApp({ session }: { session: Session }) {
 }
 
 function AppInner() {
-  const { theme } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [showRegister, setShowRegister] = useState(false);
@@ -202,27 +203,32 @@ function AppInner() {
     return () => subscription.remove();
   }, []);
 
+  let content: React.ReactNode;
   if (loading) {
-    return (
+    content = (
       <View style={[styles.loading, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
-  }
-
-  if (recoveryActive) {
-    return <SetNewPasswordScreen onDone={() => setRecoveryActive(false)} />;
-  }
-
-  if (!session) {
-    return showRegister ? (
+  } else if (recoveryActive) {
+    content = <SetNewPasswordScreen onDone={() => setRecoveryActive(false)} />;
+  } else if (!session) {
+    content = showRegister ? (
       <RegisterScreen onSwitch={() => setShowRegister(false)} />
     ) : (
       <LoginScreen onSwitch={() => setShowRegister(true)} />
     );
+  } else {
+    content = <AuthedApp session={session} />;
   }
 
-  return <AuthedApp session={session} />;
+  return (
+    <View style={styles.flex}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <RNStatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} animated />
+      {content}
+    </View>
+  );
 }
 
 export default function App() {

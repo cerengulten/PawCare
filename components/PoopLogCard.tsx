@@ -11,28 +11,33 @@ type Props = {
   onPress: () => void;
 };
 
-const COLOR_SWATCH_HEX: Record<PoopColor, string> = {
-  brown: '#6D4C41',
-  yellow: '#D4A037',
-  green: '#558B2F',
-  black: '#262626',
-  red: '#C62828',
-};
+type TrafficLevel = 'normal' | 'monitor' | 'urgent';
 
-function severityStyle(theme: ThemeTokens, consistency: PoopConsistency, color: PoopColor) {
-  if (color === 'black' || color === 'red' || consistency === 'liquid') {
-    return { dot: theme.allergenText, chipBg: theme.allergenBg, chipText: theme.allergenText };
+function getPoopTrafficLevel(consistency: PoopConsistency, color: PoopColor): TrafficLevel {
+  if (color === 'black' || color === 'red' || consistency === 'liquid' || consistency === 'mucus') {
+    return 'urgent';
   }
-  if (consistency === 'soft' || consistency === 'mucus') {
-    return { dot: theme.pending, chipBg: theme.pendingAmberBg, chipText: theme.pendingAmberText };
+  if (consistency === 'soft' || color === 'yellow' || color === 'green') {
+    return 'monitor';
   }
-  return { dot: theme.done, chipBg: theme.moodSelBg, chipText: theme.primary };
+  return 'normal';
+}
+
+function getPoopLabelKey(consistency: PoopConsistency, color: PoopColor): string {
+  if (color === 'black' || color === 'red') return 'poop.labelAlert';
+  if (consistency === 'liquid') return 'poop.labelLiquid';
+  if (consistency === 'mucus') return 'poop.labelMucus';
+  if (consistency === 'soft') return 'poop.labelSoft';
+  return 'poop.labelNormal';
 }
 
 function formatLoggedAt(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' })
-    + ' · ' + d.toLocaleTimeString(localeTag(), { hour: 'numeric', minute: '2-digit' });
+  return (
+    d.toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' }) +
+    ' · ' +
+    d.toLocaleTimeString(localeTag(), { hour: 'numeric', minute: '2-digit' })
+  );
 }
 
 export default function PoopLogCard({ log, onPress }: Props) {
@@ -42,28 +47,51 @@ export default function PoopLogCard({ log, onPress }: Props) {
   const details = (log.details || {}) as Partial<PoopLogDetails>;
   const consistency = details.consistency ?? 'solid';
   const color = details.color ?? 'brown';
-  const frequency = details.frequency ?? 1;
-  const { dot, chipBg, chipText } = severityStyle(theme, consistency, color);
-  const swatchHex = COLOR_SWATCH_HEX[color] ?? '#6D4C41';
+  const level = getPoopTrafficLevel(consistency, color);
+  const labelKey = getPoopLabelKey(consistency, color);
+
+  const levelConfig = {
+    normal: {
+      dotColor: theme.done,
+      badgeBg: theme.moodSelBg,
+      badgeText: theme.primary,
+      statusLabel: t('poop.statusNormal'),
+    },
+    monitor: {
+      dotColor: theme.pending,
+      badgeBg: theme.pendingAmberBg,
+      badgeText: theme.pendingAmberText,
+      statusLabel: t('poop.statusMonitor'),
+    },
+    urgent: {
+      dotColor: theme.allergenText,
+      badgeBg: theme.allergenBg,
+      badgeText: theme.allergenText,
+      statusLabel: t('poop.statusUrgent'),
+    },
+  }[level];
 
   return (
     <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
       <View style={styles.iconCircle}>
         <Text style={styles.iconEmoji}>💩</Text>
-        <View style={[styles.statusBadgeDot, { backgroundColor: dot }]} />
+        <View style={[styles.statusBadgeDot, { backgroundColor: levelConfig.dotColor }]} />
       </View>
       <View style={styles.info}>
-        <Text style={styles.title}>{formatLoggedAt(log.logged_at)}</Text>
-        <View style={styles.metaRow}>
-          <View style={[styles.colorSwatchDot, { backgroundColor: swatchHex }]} />
-          <Text style={styles.meta} numberOfLines={1}>
-            {t('poop.colorOpt.' + color)} · {frequency}x{log.notes ? ` · ${log.notes}` : ''}
-          </Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.label}>{t(labelKey)}</Text>
+          <Text style={styles.timestamp} numberOfLines={1}> · {formatLoggedAt(log.logged_at)}</Text>
         </View>
+        {log.notes ? (
+          <Text style={styles.notes} numberOfLines={1}>
+            {log.notes}
+          </Text>
+        ) : null}
       </View>
-      <View style={[styles.chip, { backgroundColor: chipBg }]}>
-        <Text style={[styles.chipText, { color: chipText }]}>
-          {t('poop.bristolBadge.' + consistency)}
+      <View style={[styles.badge, { backgroundColor: levelConfig.badgeBg }]}>
+        <View style={[styles.inlineDot, { backgroundColor: levelConfig.dotColor }]} />
+        <Text style={[styles.badgeText, { color: levelConfig.badgeText }]}>
+          {levelConfig.statusLabel}
         </Text>
       </View>
     </TouchableOpacity>
@@ -76,7 +104,7 @@ function makeStyles(theme: ThemeTokens) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingVertical: 8,
+      paddingVertical: 9,
     },
     iconCircle: {
       width: 36,
@@ -107,35 +135,47 @@ function makeStyles(theme: ThemeTokens) {
       flex: 1,
       minWidth: 0,
     },
-    title: {
-      fontSize: 14,
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'nowrap',
+    },
+    label: {
+      fontSize: 13,
       fontWeight: '700',
       color: theme.textDark,
+      flexShrink: 0,
     },
-    metaRow: {
+    timestamp: {
+      fontSize: 12,
+      color: theme.textMuted,
+      flexShrink: 1,
+    },
+    notes: {
+      fontSize: 12,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
+    subtleMeta: {
+      fontSize: 12,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
+    badge: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      marginTop: 2,
-    },
-    colorSwatchDot: {
-      width: 9,
-      height: 9,
-      borderRadius: 5,
-      borderWidth: 1,
-      borderColor: 'rgba(0,0,0,0.15)',
-    },
-    meta: {
-      fontSize: 12,
-      color: theme.textMuted,
-      flex: 1,
-    },
-    chip: {
       borderRadius: 12,
       paddingHorizontal: 9,
       paddingVertical: 4,
+      flexShrink: 0,
     },
-    chipText: {
+    inlineDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    badgeText: {
       fontSize: 11,
       fontWeight: '700',
     },

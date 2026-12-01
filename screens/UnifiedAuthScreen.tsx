@@ -25,6 +25,39 @@ import { useTheme } from '../lib/ThemeContext';
 import { useT } from '../lib/LanguageContext';
 import { ThemeTokens } from '../lib/themes';
 
+const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+
+export function isEmailValid(email: string): boolean {
+  if (!email || email.length > 254) return false;
+  const trimmed = email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(trimmed)) return false;
+  const domain = trimmed.split('@')[1] || '';
+  if (!domain || domain.includes('..')) return false;
+  return true;
+}
+
+async function verifyEmailDomainHasMx(email: string): Promise<boolean> {
+  try {
+    const domain = email.trim().toLowerCase().split('@')[1];
+    if (!domain) return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=MX`,
+      { headers: { Accept: 'application/dns-json' }, signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return true; // fail open if DNS endpoint is unreachable
+    const json = await res.json();
+    // Status 3 = NXDOMAIN (domain does not exist), or no MX/A records
+    if (json?.Status === 3) return false;
+    if (Array.isArray(json?.Answer) && json.Answer.length > 0) return true;
+    return false;
+  } catch {
+    return true; // fail open on network timeout
+  }
+}
+
 type Props = {
   initialMode?: 'signin' | 'signup';
   onSwitch?: () => void;
@@ -54,6 +87,11 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
+
+  // 6-digit OTP verification state
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState('');
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -91,13 +129,27 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
       setError(t('common.fillAllFields'));
       return;
     }
+    if (!isEmailValid(trimmedEmail)) {
+      setError(t('auth.invalidEmail') || 'Please enter a valid email address.');
+      return;
+    }
     setLoading(true);
     setError('');
     const { error } = await supabase.auth.signInWithPassword({
       email: trimmedEmail,
       password,
     });
-    if (error) setError(formatAuthError(error, t));
+    if (error) {
+      const msg = (error.message || '').toLowerCase();
+      if (msg.includes('email not confirmed')) {
+        setSignedUpEmail(trimmedEmail);
+        setResendCooldown(0);
+        setOtpCode('');
+        setOtpError('');
+      } else {
+        setError(formatAuthError(error, t));
+      }
+    }
     setLoading(false);
   }
 
@@ -107,12 +159,22 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
       setError(t('common.fillAllFields'));
       return;
     }
+    if (!isEmailValid(trimmedEmail)) {
+      setError(t('auth.invalidEmail') || 'Please enter a valid email address.');
+      return;
+    }
     if (!isPasswordValid(password)) {
       setError(t('auth.passwordFailsRequirements'));
       return;
     }
     setLoading(true);
     setError('');
+    const domainExists = await verifyEmailDomainHasMx(trimmedEmail);
+    if (!domainExists) {
+      setError(t('auth.invalidEmail') || 'This email domain does not exist or cannot receive emails.');
+      setLoading(false);
+      return;
+    }
     const bridgeUrl = `${AUTH_BRIDGE_URL}?target=${encodeURIComponent('bisco://auth-callback')}`;
     const { data, error } = await supabase.auth.signUp({
       email: trimmedEmail,
@@ -127,9 +189,37 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
       // User auto logged in
     } else {
       setSignedUpEmail(trimmedEmail);
-      setResendCooldown(60);
+      setResendCooldown(30);
+      setOtpCode('');
+      setOtpError('');
     }
     setLoading(false);
+  }
+
+  async function handleVerifyOtp() {
+    const trimmedOtp = otpCode.trim();
+    if (!signedUpEmail || trimmedOtp.length < 6) {
+      setOtpError(t('auth.enterSixDigitCode') || 'Please enter the 6-digit confirmation code.');
+      return;
+    }
+    setVerifyingOtp(true);
+    setOtpError('');
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: signedUpEmail,
+        token: trimmedOtp,
+        type: 'signup',
+      });
+      if (error) {
+        setOtpError(formatAuthError(error, t));
+      } else if (data?.session) {
+        // Session established! Supabase will trigger onAuthStateChange
+      }
+    } catch (err: any) {
+      setOtpError(formatAuthError(err, t));
+    } finally {
+      setVerifyingOtp(false);
+    }
   }
 
   function handleSubmit() {
@@ -172,7 +262,7 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
         setResendMessage(formatAuthError(error, t));
       } else {
         setResendMessage(t('auth.resendSuccess') || 'Verification email resent!');
-        setResendCooldown(60);
+        setResendCooldown(30);
       }
     } catch (err: any) {
       setResendMessage(formatAuthError(err, t));
@@ -210,6 +300,13 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
               >
                 <Text style={[styles.langChipText, lang === 'tr' && styles.langChipTextActive]}>TR</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setLang('it')}
+                style={[styles.langChip, lang === 'it' && styles.langChipActive]}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.langChipText, lang === 'it' && styles.langChipTextActive]}>IT</Text>
+              </TouchableOpacity>
             </View>
           </View>
           <View style={styles.verificationIconCircle}>
@@ -220,6 +317,48 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
             {t('auth.checkEmailConfirm', { email: signedUpEmail }) || `We sent a secure activation link to:`}
           </Text>
           <Text style={styles.verificationEmailHighlight}>{signedUpEmail}</Text>
+
+          {/* In-App 6-Digit OTP Verification Card */}
+          <View style={styles.otpCard}>
+            <Text style={styles.otpCardTitle}>
+              {t('auth.orEnterCode') || 'Or enter the 6-digit verification code:'}
+            </Text>
+            <TextInput
+              style={styles.otpInput}
+              value={otpCode}
+              onChangeText={(text) => {
+                setOtpCode(text.replace(/[^0-9]/g, ''));
+                if (otpError) setOtpError('');
+              }}
+              placeholder={t('auth.otpPlaceholder') || '123456'}
+              placeholderTextColor={theme.textMuted}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handleVerifyOtp}
+            />
+            {otpError ? <Text style={styles.otpErrorText}>{otpError}</Text> : null}
+            <TouchableOpacity
+              style={[
+                styles.primaryButton,
+                styles.otpVerifyBtn,
+                (!otpCode || otpCode.length < 6 || verifyingOtp) && styles.buttonDisabled,
+              ]}
+              onPress={handleVerifyOtp}
+              disabled={!otpCode || otpCode.length < 6 || verifyingOtp}
+              activeOpacity={0.85}
+            >
+              {verifyingOtp ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.primaryButtonText}>
+                  {t('auth.verifyOtpBtn') || 'Verify Code & Continue →'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={styles.openMailBtn}
@@ -301,9 +440,9 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
           <View style={styles.brandHero}>
             <View style={styles.logoBadge}>
               <Image
-                source={require('../assets/adaptive-icon.png')}
+                source={require('../assets/bisco_logo_v1.png')}
                 style={styles.logoImage}
-                resizeMode="contain"
+                resizeMode="cover"
               />
             </View>
             <Text style={styles.brandTitle}>BISCO</Text>
@@ -346,8 +485,6 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
 
             {/* C. Social-First Priority: 1-Tap Apple & Google ABOVE Divider */}
             <SocialSignInButtons dividerPosition="bottom" />
-
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
             {/* D. Input Fields & Focus States with Native Autofill & Keychain Support */}
             <View style={styles.formGroup}>
@@ -479,6 +616,14 @@ export default function UnifiedAuthScreen({ initialMode = 'signin', onSwitch }: 
               </View>
             ) : null}
 
+            {/* Inline Error Banner right above Primary Action Button */}
+            {error ? (
+              <View style={styles.errorBannerBox}>
+                <Feather name="alert-circle" size={16} color={theme.allergenText} />
+                <Text style={styles.errorBannerText}>{error}</Text>
+              </View>
+            ) : null}
+
             {/* Primary Action Button */}
             <TouchableOpacity
               style={[styles.primaryButton, loading && styles.buttonDisabled]}
@@ -596,8 +741,8 @@ function makeStyles(theme: ThemeTokens, insets = { top: 0, bottom: 0 }, isDarkMo
       elevation: 3,
     },
     logoImage: {
-      width: 84,
-      height: 84,
+      width: 88,
+      height: 88,
     },
     brandTitle: {
       fontSize: 22,
@@ -671,6 +816,25 @@ function makeStyles(theme: ThemeTokens, insets = { top: 0, bottom: 0 }, isDarkMo
       borderRadius: 12,
       borderWidth: 1,
       borderColor: isDarkMode ? '#662B2B' : '#FECACA',
+    },
+    errorBannerBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: isDarkMode ? '#3E1D1D' : '#FEE2E2',
+      borderWidth: 1,
+      borderColor: isDarkMode ? '#662B2B' : '#FECACA',
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    errorBannerText: {
+      flex: 1,
+      color: theme.allergenText,
+      fontSize: 13,
+      fontWeight: '600',
     },
     formGroup: {
       width: '100%',
@@ -853,8 +1017,57 @@ function makeStyles(theme: ThemeTokens, insets = { top: 0, bottom: 0 }, isDarkMo
       fontWeight: '800',
       color: theme.primary,
       marginTop: 4,
-      marginBottom: 24,
+      marginBottom: 16,
       textAlign: 'center',
+    },
+    otpCard: {
+      width: '100%',
+      maxWidth: 340,
+      backgroundColor: theme.surface,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderColor: theme.border,
+      padding: 16,
+      marginBottom: 20,
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    otpCardTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.textDark,
+      marginBottom: 12,
+      textAlign: 'center',
+    },
+    otpInput: {
+      width: '100%',
+      height: 52,
+      backgroundColor: theme.surfaceAlt,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: theme.border,
+      fontSize: 22,
+      fontWeight: '800',
+      color: theme.textDark,
+      textAlign: 'center',
+      letterSpacing: 6,
+      marginBottom: 12,
+    },
+    otpErrorText: {
+      fontSize: 12,
+      color: theme.allergenText,
+      fontWeight: '600',
+      marginBottom: 10,
+      textAlign: 'center',
+    },
+    otpVerifyBtn: {
+      width: '100%',
+      height: 48,
+      borderRadius: 14,
     },
     openMailBtn: {
       width: '100%',

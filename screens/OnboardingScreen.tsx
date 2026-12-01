@@ -30,6 +30,7 @@ import { useT } from '../lib/LanguageContext';
 import { ThemeTokens, ThemeFamily } from '../lib/themes';
 import { uploadImage, AVATAR_PICKER_OPTIONS } from '../lib/storage';
 import { suggestThemeFamily } from '../lib/themeSuggestion';
+import { filterBreeds } from '../lib/data/breeds';
 import { requestNotificationPermissions } from '../lib/notifications';
 import { sanitizeWeightInput, validateWeight } from '../lib/weightValidation';
 import { useSubscription } from '../lib/SubscriptionContext';
@@ -255,6 +256,15 @@ export default function OnboardingScreen({
       }
     }
   }, [petBreed]);
+
+  const petBreedSuggestions = useMemo(() => {
+    if (!petBreed.trim()) return [];
+    const matches = filterBreeds(petSpecies, petBreed, 5);
+    if (matches.length === 1 && matches[0].toLowerCase() === petBreed.trim().toLowerCase()) {
+      return [];
+    }
+    return matches;
+  }, [petSpecies, petBreed]);
 
   async function pickUserPhoto() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -807,6 +817,29 @@ export default function OnboardingScreen({
             onSubmitEditing={Keyboard.dismiss}
           />
 
+          {petBreedSuggestions.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.breedSuggestionRow}
+              keyboardShouldPersistTaps="handled"
+            >
+              {petBreedSuggestions.map((item) => (
+                <TouchableOpacity
+                  key={item}
+                  style={styles.breedSuggestionChip}
+                  onPress={() => {
+                    setPetBreed(item);
+                    Keyboard.dismiss();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.breedSuggestionText}>{item}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+
           {petBreed.trim() && petTheme !== 'nordic_slate' ? (
             <View style={styles.coatMatchCard}>
               <Text style={styles.coatMatchEmoji}>🎨</Text>
@@ -883,7 +916,7 @@ export default function OnboardingScreen({
           <View style={styles.switchRow}>
             <View style={styles.switchTextCol}>
               <Text style={styles.switchLabel}>
-                {petSex === 'male' ? t('onboarding.neutered') : t('onboarding.spayed')}
+                {t('onboarding.sterilized') || t('onboarding.spayed')}
               </Text>
               <Text style={styles.switchSublabel}>
                 {t('onboarding.sterilizationNotice')}
@@ -1600,6 +1633,25 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false, insets = { top: 0, b
       borderWidth: 1,
       borderColor: isDarkMode ? '#4D3627' : '#F6E5CC',
       marginBottom: 16,
+    },
+    breedSuggestionRow: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingVertical: 4,
+      marginBottom: 12,
+    },
+    breedSuggestionChip: {
+      backgroundColor: theme.surfaceAlt,
+      borderWidth: 1,
+      borderColor: theme.primary + '55',
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    breedSuggestionText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.primary,
     },
     coatMatchEmoji: {
       fontSize: 16,

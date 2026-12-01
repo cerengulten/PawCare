@@ -8,6 +8,7 @@ import {
   Alert,
   BackHandler,
   Switch,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -890,12 +891,12 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
     },
     content: {
       padding: 16,
-      paddingTop: 56,
+      paddingTop: Platform.OS === 'ios' ? 68 : 56,
       paddingBottom: 32,
     },
     backRow: {
       padding: 16,
-      paddingTop: 56,
+      paddingTop: Platform.OS === 'ios' ? 68 : 56,
     },
     backText: {
       color: theme.primary,

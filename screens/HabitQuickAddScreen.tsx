@@ -74,7 +74,7 @@ function makeStyles(theme: ThemeTokens) {
       backgroundColor: theme.background,
     },
     content: {
-      padding: 20,
+      paddingHorizontal: 16,
       paddingTop: 10,
       paddingBottom: 28,
     },

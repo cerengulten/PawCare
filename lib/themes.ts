@@ -427,44 +427,44 @@ export const THEMES: Record<ThemeFamily, ThemeTokens> = {
 // High-quality dark companion palettes: warm charcoal (#181614), dark surfaces (#24201D),
 // calming sage/terracotta accents and high-readability text (#F5F2EB).
 export const DARK_THEMES: Record<ThemeFamily, ThemeTokens> = {
-  // Option 2: Nordic Slate (Universal Dark Default)
+  // Option 2: Nordic Slate (Universal Dark Default - Soft low-strain charcoal & sage)
   nordic_slate: {
-    background: '#0B0F19',
-    surface: '#151C2C',
-    surfaceAlt: '#1E293B',
-    border: '#26334D',
-    divider: '#1E293B',
-    primary: '#60A5FA',
-    primaryLight: '#172554',
-    primaryMid: '#3B82F6',
-    primaryDark: '#93C5FD',
-    textDark: '#F8FAFC',
-    textMuted: '#94A3B8',
-    chipText: '#CBD5E1',
-    streakBg: '#2D231B',
-    streakBorder: '#4E3E22',
-    alertBg: '#36211C',
-    alertBorder: '#EF4444',
-    moodSelBg: '#172554',
-    moodSelBorder: '#60A5FA',
-    done: '#22C55E',
-    pending: '#FBBF24',
+    background: '#161817',
+    surface: '#202321',
+    surfaceAlt: '#272B28',
+    border: '#323734',
+    divider: '#262A27',
+    primary: '#6BB58B',
+    primaryLight: '#222E27',
+    primaryMid: '#52966F',
+    primaryDark: '#8FCEAA',
+    textDark: '#E5E3DF',
+    textMuted: '#9EA39F',
+    chipText: '#C8CCC8',
+    streakBg: '#272B28',
+    streakBorder: '#3C423E',
+    alertBg: '#322321',
+    alertBorder: '#E57373',
+    moodSelBg: '#222E27',
+    moodSelBorder: '#6BB58B',
+    done: '#6BB58B',
+    pending: '#F59E0B',
     ...SEMANTIC_DARK,
   },
 
   // Bisco Classic: Signature warm biscuit & terracotta palette (Dark Mode)
   bisco_classic: {
-    background: '#141210',    // Deep espresso obsidian
-    surface: '#1F1C19',       // Elevated warm charcoal card
+    background: '#161817',    // Warm low-strain charcoal
+    surface: '#202321',       // Soft slate card surface
     surfaceAlt: '#2A2622',    // Dark biscuit wash
-    border: '#36302B',        // Subdued warm border
+    border: '#36322E',        // Subdued warm border
     divider: '#24201C',
     primary: '#E57E5D',       // Luminous terracotta accent
     primaryLight: '#38241B',
     primaryMid: '#D96B47',
     primaryDark: '#FFAB8F',
-    textDark: '#FDFBF7',      // Warm crisp white
-    textMuted: '#A39E96',
+    textDark: '#E5E3DF',      // Soft warm off-white
+    textMuted: '#A09B93',
     chipText: '#D6CEC5',
     streakBg: '#2D231B',
     streakBorder: '#4E3E22',
@@ -472,7 +472,7 @@ export const DARK_THEMES: Record<ThemeFamily, ThemeTokens> = {
     alertBorder: '#E57E5D',
     moodSelBg: '#38241B',
     moodSelBorder: '#E57E5D',
-    done: '#4ADE80',
+    done: '#6BB58B',
     pending: '#FBBF24',
     ...SEMANTIC_DARK,
     radiiCard: 18,

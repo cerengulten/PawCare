@@ -48,16 +48,15 @@ const LEGACY_CHAT_USAGE_KEY_PREFIX = '@pawcare_chat_count_';
 const MAX_FREE_DAILY_CHATS = 5;
 const ENTITLEMENT_ID = 'bisco_pro';
 
+const fallbackRcKey = process.env.EXPO_PUBLIC_REVENUECAT_KEY || '';
 const REVENUECAT_IOS_KEY =
   process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ||
   process.env.EXPO_PUBLIC_REVENUECAT_APPLE_KEY ||
-  process.env.EXPO_PUBLIC_REVENUECAT_KEY ||
-  '';
+  (fallbackRcKey.startsWith('appl_') ? fallbackRcKey : '');
 const REVENUECAT_ANDROID_KEY =
   process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ||
   process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_KEY ||
-  process.env.EXPO_PUBLIC_REVENUECAT_KEY ||
-  '';
+  (fallbackRcKey.startsWith('goog_') ? fallbackRcKey : '');
 
 const IS_PREVIEW_PRO_ALLOWED =
   __DEV__ || process.env.EXPO_PUBLIC_ALLOW_PREVIEW_PRO === 'true';

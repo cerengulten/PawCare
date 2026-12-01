@@ -432,14 +432,9 @@ export default function DogDetailScreen({
   const mealDetailInitial = mealDetailCompletionId ? getMealDetail(mealDetailCompletionId) ?? null : null;
 
   const sexLabel = dog.sex === 'male' ? t('dogDetail.male') : dog.sex === 'female' ? t('dogDetail.female') : null;
-  const sterilizedLabel =
-    dog.sex === 'male'
-      ? dog.is_sterilized
-        ? t('dogDetail.neutered')
-        : t('dogDetail.notNeutered')
-      : dog.is_sterilized
-        ? t('dogDetail.sterilized')
-        : t('dogDetail.notSterilized');
+  const sterilizedLabel = dog.is_sterilized
+    ? t('dogDetail.sterilized')
+    : t('dogDetail.notSterilized');
   const age = computeAge(dog.birth_date);
   const metaLine = [dog.species, dog.breed, sexLabel, sterilizedLabel, age].filter(Boolean).join(' · ');
   const allVaccineRecords = [...overdue, ...upcoming];
@@ -622,58 +617,10 @@ export default function DogDetailScreen({
         </View>
 
         {/* ============================================================ */}
-        {/* SUB-TAB 1: DAILY CARE (Mood, Habits, Water, Meals)           */}
+        {/* SUB-TAB 1: DAILY CARE (Habits, Meals, Mood)                  */}
         {/* ============================================================ */}
         {activeSubTab === 'daily' ? (
           <>
-            <View
-              ref={moodCardRef}
-              collapsable={false}
-              style={styles.moodCard}
-              onLayout={(e) => {
-                tourY.current.mood = e.nativeEvent.layout.y;
-              }}
-            >
-              <View style={styles.moodLabelRow}>
-                <View style={styles.moodTitleGroup}>
-                  <Text style={styles.moodCardHeader}>TODAY'S WELL-BEING</Text>
-                  <Text style={styles.moodLabel}>{t('mood.question', { name: dog.name })}</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setMode('mood-history')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.moodHistoryBtn}
-                >
-                  <View style={styles.inlineBtnRow}>
-                    <Feather name="clock" size={11} color={theme.textMuted} />
-                    <Text style={styles.moodHistoryIcon}>{t('habitRow.history')}</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.moodGrid}>
-                {MOOD_OPTIONS.map((opt) => {
-                  const selected = mood?.mood === opt.value;
-                  return (
-                    <TouchableOpacity
-                      key={opt.value}
-                      style={[styles.moodBtn, selected && styles.moodBtnSelected]}
-                      onPress={async () => {
-                        triggerLightHaptic();
-                        await setTodayMood(opt.value);
-                        checkAndCreateHealthAlert(dog.id, dog.owner_id);
-                      }}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={styles.moodEmoji}>{opt.emoji}</Text>
-                      <Text style={[styles.moodBtnLabel, selected && styles.moodBtnLabelSelected]}>
-                        {t('mood.' + opt.value)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
             <View
               ref={habitsSectionRef}
               collapsable={false}
@@ -690,9 +637,12 @@ export default function DogDetailScreen({
                       setEditingHabit(null);
                       setMode('habit-quick-add');
                     }}
+                    style={styles.addHabitPillBtn}
+                    activeOpacity={0.75}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Feather name="plus" size={18} color={theme.primary} />
+                    <Feather name="plus" size={14} color={theme.primary} />
+                    <Text style={styles.addHabitPillText}>{t('habits.addHabit') || 'Add'}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -809,6 +759,54 @@ export default function DogDetailScreen({
                 <Text style={styles.vaccineLinkText}>{t('dogDetail.mealHistory')}</Text>
               </TouchableOpacity>
             ) : null}
+
+            <View
+              ref={moodCardRef}
+              collapsable={false}
+              style={styles.moodCard}
+              onLayout={(e) => {
+                tourY.current.mood = e.nativeEvent.layout.y;
+              }}
+            >
+              <View style={styles.moodLabelRow}>
+                <View style={styles.moodTitleGroup}>
+                  <Text style={styles.moodCardHeader}>TODAY'S WELL-BEING</Text>
+                  <Text style={styles.moodLabel}>{t('mood.question', { name: dog.name })}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setMode('mood-history')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={styles.moodHistoryBtn}
+                >
+                  <View style={styles.inlineBtnRow}>
+                    <Feather name="clock" size={11} color={theme.textMuted} />
+                    <Text style={styles.moodHistoryIcon}>{t('habitRow.history')}</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.moodGrid}>
+                {MOOD_OPTIONS.map((opt) => {
+                  const selected = mood?.mood === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[styles.moodBtn, selected && styles.moodBtnSelected]}
+                      onPress={async () => {
+                        triggerLightHaptic();
+                        await setTodayMood(opt.value);
+                        checkAndCreateHealthAlert(dog.id, dog.owner_id);
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={styles.moodEmoji}>{opt.emoji}</Text>
+                      <Text style={[styles.moodBtnLabel, selected && styles.moodBtnLabelSelected]}>
+                        {t('mood.' + opt.value)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
           </>
         ) : null}
 
@@ -1340,23 +1338,23 @@ export default function DogDetailScreen({
               },
             },
             {
-              targetRef: moodCardRef,
-              position: 'bottom',
-              title: t('tour.pets.s2Title'),
-              body: t('tour.pets.s2Body'),
-              ensureVisible: () => {
-                setActiveSubTab('daily');
-                scrollToTour(tourY.current.mood ?? 240);
-              },
-            },
-            {
               targetRef: habitsSectionRef,
               position: 'bottom',
               title: t('tour.pets.s3Title'),
               body: t('tour.pets.s3Body'),
               ensureVisible: () => {
                 setActiveSubTab('daily');
-                scrollToTour(tourY.current.habits ?? 380);
+                scrollToTour(tourY.current.habits ?? 180);
+              },
+            },
+            {
+              targetRef: moodCardRef,
+              position: 'bottom',
+              title: t('tour.pets.s2Title'),
+              body: t('tour.pets.s2Body'),
+              ensureVisible: () => {
+                setActiveSubTab('daily');
+                scrollToTour(tourY.current.mood ?? 340);
               },
             },
             {
@@ -2089,65 +2087,83 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
       color: theme.textDark,
       marginBottom: 4,
     },
-    // Mood Card
+    // Mood Card (Compact single-row widget)
     moodCard: {
       backgroundColor: theme.surface,
-      borderRadius: 22,
+      borderRadius: 18,
       borderWidth: 1.5,
       borderColor: theme.border,
-      padding: 16,
-      marginBottom: 16,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginTop: 18,
+      marginBottom: 20,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 6,
-      elevation: 2,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.03,
+      shadowRadius: 4,
+      elevation: 1,
+    },
+    addHabitPillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.primaryLight,
+      borderWidth: 1,
+      borderColor: theme.primary + '44',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 14,
+    },
+    addHabitPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.primary,
     },
     moodLabelRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 12,
+      marginBottom: 8,
     },
     moodTitleGroup: {
       flex: 1,
     },
     moodCardHeader: {
-      fontSize: 10,
+      fontSize: 9,
       fontWeight: '800',
       letterSpacing: 0.8,
       color: theme.textMuted,
-      marginBottom: 2,
+      marginBottom: 1,
     },
     moodLabel: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '700',
       color: theme.textDark,
     },
     moodHistoryBtn: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 10,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 8,
       backgroundColor: theme.surfaceAlt,
       borderWidth: 1,
       borderColor: theme.border,
     },
     moodHistoryIcon: {
-      fontSize: 11,
+      fontSize: 10,
       fontWeight: '700',
       color: theme.textMuted,
     },
     moodGrid: {
       flexDirection: 'row',
-      gap: 6,
+      gap: 5,
     },
     moodBtn: {
       flex: 1,
       backgroundColor: theme.surfaceAlt,
       borderWidth: 1.5,
       borderColor: theme.border,
-      borderRadius: 14,
-      paddingVertical: 9,
+      borderRadius: 12,
+      paddingVertical: 6,
       paddingHorizontal: 2,
       alignItems: 'center',
     },
@@ -2156,13 +2172,13 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
       borderColor: theme.primary,
     },
     moodEmoji: {
-      fontSize: 20,
+      fontSize: 18,
     },
     moodBtnLabel: {
-      fontSize: 10,
+      fontSize: 9,
       fontWeight: '600',
       color: theme.textMuted,
-      marginTop: 3,
+      marginTop: 2,
       textAlign: 'center',
     },
     moodBtnLabelSelected: {

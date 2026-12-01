@@ -830,9 +830,9 @@ function makeStyles(theme: ThemeTokens) {
       backgroundColor: theme.background,
     },
     scrollContent: {
-      padding: 24,
+      paddingHorizontal: 16,
       paddingTop: 10,
-      alignItems: 'center',
+      paddingBottom: 32,
     },
     backRow: {
       alignSelf: 'flex-start',

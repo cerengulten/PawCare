@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, BackHandler, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, BackHandler, Platform, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Session } from '@supabase/supabase-js';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -201,7 +201,7 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
       backgroundColor: theme.background,
     },
     switcherRow: {
-      paddingTop: 56,
+      paddingTop: Platform.OS === 'ios' ? 68 : 56,
       paddingBottom: 12,
       borderBottomWidth: 1,
       borderBottomColor: theme.divider,

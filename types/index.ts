@@ -7,6 +7,7 @@ export type Profile = {
   username_changed_at: string | null;
   avatar_url: string | null;
   push_token: string | null;
+  has_completed_onboarding?: boolean;
   created_at: string;
 };
 

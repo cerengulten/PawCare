@@ -28,6 +28,7 @@ import { useT } from '../lib/LanguageContext';
 import { THEMES, THEME_LABELS, ThemeFamily, ThemeTokens } from '../lib/themes';
 import { uploadImage, AVATAR_PICKER_OPTIONS } from '../lib/storage';
 import { suggestThemeFamily } from '../lib/themeSuggestion';
+import { filterBreeds } from '../lib/data/breeds';
 import { PET_SPECIES } from '../lib/petSpecies';
 import { PET_SEX } from '../lib/petSex';
 import SwipeBackWrapper from '../components/SwipeBackWrapper';
@@ -75,7 +76,7 @@ function parseDateOnly(s: string): Date {
 }
 
 export default function PetFormScreen({ dog, addDog, updateDog, onDone, onCancel }: Props) {
-  const { theme } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const { t } = useT();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const [name, setName] = useState(dog?.name ?? '');
@@ -106,6 +107,17 @@ export default function PetFormScreen({ dog, addDog, updateDog, onDone, onCancel
   const [breedTouched, setBreedTouched] = useState(false);
 
   const suggested = breedTouched ? suggestThemeFamily(breed) : null;
+
+  const activeSpecies = selectedSpecies === 'Other' ? customSpeciesText.trim() : (selectedSpecies ?? 'Dog');
+
+  const breedSuggestions = useMemo(() => {
+    if (!breed.trim()) return [];
+    const matches = filterBreeds(activeSpecies, breed, 5);
+    if (matches.length === 1 && matches[0].toLowerCase() === breed.trim().toLowerCase()) {
+      return [];
+    }
+    return matches;
+  }, [activeSpecies, breed]);
 
   useEffect(() => {
     if (!dog) {
@@ -282,6 +294,30 @@ export default function PetFormScreen({ dog, addDog, updateDog, onDone, onCancel
           onChangeText={(text) => { setBreed(text); setBreedTouched(true); }}
         />
 
+        {breedSuggestions.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.breedSuggestionRow}
+            keyboardShouldPersistTaps="handled"
+          >
+            {breedSuggestions.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.breedSuggestionChip}
+                onPress={() => {
+                  setBreed(item);
+                  setBreedTouched(true);
+                  Keyboard.dismiss();
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.breedSuggestionText}>{item}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+
         <Text style={styles.sectionLabel}>{t('petForm.sex')}</Text>
         <View style={styles.chipGrid}>
           {PET_SEX.map(({ value, emoji, labelKey }) => {
@@ -302,7 +338,7 @@ export default function PetFormScreen({ dog, addDog, updateDog, onDone, onCancel
         </View>
 
         <View style={styles.reminderRow}>
-          <Text style={styles.reminderLabel}>{sex === 'male' ? t('petForm.neuteredQuestion') : t('petForm.sterilizedQuestion')}</Text>
+          <Text style={styles.reminderLabel}>{t('petForm.sterilizedQuestion')}</Text>
           <Switch
             value={isSterilized}
             onValueChange={setIsSterilized}
@@ -387,6 +423,7 @@ export default function PetFormScreen({ dog, addDog, updateDog, onDone, onCancel
                 value={birthDate ?? new Date()}
                 mode="date"
                 display="compact"
+                themeVariant={isDarkMode ? 'dark' : 'light'}
                 accentColor={theme.primary}
                 maximumDate={new Date()}
                 onChange={(_e: DateTimePickerEvent, selected?: Date) => {
@@ -567,6 +604,25 @@ function makeStyles(theme: ThemeTokens) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+    },
+    breedSuggestionRow: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingVertical: 4,
+      marginBottom: 10,
+    },
+    breedSuggestionChip: {
+      backgroundColor: theme.surfaceAlt,
+      borderWidth: 1,
+      borderColor: theme.primary + '55',
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    breedSuggestionText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.primary,
     },
     swatchDot: {
       width: 14,

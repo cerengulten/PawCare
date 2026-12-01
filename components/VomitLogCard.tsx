@@ -11,20 +11,25 @@ type Props = {
   onPress: () => void;
 };
 
-function severityStyle(theme: ThemeTokens, severity: VomitSeverity) {
-  if (severity === 'mild') {
-    return { dot: theme.done, chipBg: theme.moodSelBg, chipText: theme.primary };
+type TrafficLevel = 'normal' | 'monitor' | 'urgent';
+
+function getVomitTrafficLevel(severity: VomitSeverity, possibleCause?: string): TrafficLevel {
+  if (severity === 'severe' || possibleCause === 'foreign_object') {
+    return 'urgent';
   }
-  if (severity === 'moderate') {
-    return { dot: theme.pending, chipBg: theme.pendingAmberBg, chipText: theme.pendingAmberText };
+  if (severity === 'moderate' || possibleCause === 'food' || possibleCause === 'empty_stomach') {
+    return 'monitor';
   }
-  return { dot: theme.allergenText, chipBg: theme.allergenBg, chipText: theme.allergenText };
+  return 'normal';
 }
 
 function formatLoggedAt(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' })
-    + ' · ' + d.toLocaleTimeString(localeTag(), { hour: 'numeric', minute: '2-digit' });
+  return (
+    d.toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' }) +
+    ' · ' +
+    d.toLocaleTimeString(localeTag(), { hour: 'numeric', minute: '2-digit' })
+  );
 }
 
 export default function VomitLogCard({ log, onPress }: Props) {
@@ -34,23 +39,51 @@ export default function VomitLogCard({ log, onPress }: Props) {
   const details = (log.details || {}) as Partial<VomitLogDetails>;
   const severity = details.severity ?? 'mild';
   const possibleCause = details.possibleCause ?? 'unknown';
-  const frequency = details.frequency ?? 1;
-  const { dot, chipBg, chipText } = severityStyle(theme, severity);
+  const level = getVomitTrafficLevel(severity, possibleCause);
+
+  const levelConfig = {
+    normal: {
+      dotColor: theme.done,
+      badgeBg: theme.moodSelBg,
+      badgeText: theme.primary,
+      statusLabel: t('vomit.statusMild'),
+    },
+    monitor: {
+      dotColor: theme.pending,
+      badgeBg: theme.pendingAmberBg,
+      badgeText: theme.pendingAmberText,
+      statusLabel: t('vomit.statusMonitor'),
+    },
+    urgent: {
+      dotColor: theme.allergenText,
+      badgeBg: theme.allergenBg,
+      badgeText: theme.allergenText,
+      statusLabel: t('vomit.statusUrgent'),
+    },
+  }[level];
 
   return (
     <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
       <View style={styles.iconCircle}>
         <Text style={styles.iconEmoji}>🧪</Text>
-        <View style={[styles.statusBadgeDot, { backgroundColor: dot }]} />
+        <View style={[styles.statusBadgeDot, { backgroundColor: levelConfig.dotColor }]} />
       </View>
       <View style={styles.info}>
-        <Text style={styles.title}>{formatLoggedAt(log.logged_at)}</Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {t('vomit.causeOpt.' + possibleCause)} · {frequency}x{log.notes ? ` · ${log.notes}` : ''}
-        </Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.label}>{t('vomit.labelVomit')}</Text>
+          <Text style={styles.timestamp} numberOfLines={1}> · {formatLoggedAt(log.logged_at)}</Text>
+        </View>
+        {log.notes ? (
+          <Text style={styles.notes} numberOfLines={1}>
+            {log.notes}
+          </Text>
+        ) : null}
       </View>
-      <View style={[styles.chip, { backgroundColor: chipBg }]}>
-        <Text style={[styles.chipText, { color: chipText }]}>{t('vomit.severityOpt.' + severity)}</Text>
+      <View style={[styles.badge, { backgroundColor: levelConfig.badgeBg }]}>
+        <View style={[styles.inlineDot, { backgroundColor: levelConfig.dotColor }]} />
+        <Text style={[styles.badgeText, { color: levelConfig.badgeText }]}>
+          {levelConfig.statusLabel}
+        </Text>
       </View>
     </TouchableOpacity>
   );
@@ -62,7 +95,7 @@ function makeStyles(theme: ThemeTokens) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingVertical: 8,
+      paddingVertical: 9,
     },
     iconCircle: {
       width: 36,
@@ -93,22 +126,47 @@ function makeStyles(theme: ThemeTokens) {
       flex: 1,
       minWidth: 0,
     },
-    title: {
-      fontSize: 14,
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'nowrap',
+    },
+    label: {
+      fontSize: 13,
       fontWeight: '700',
       color: theme.textDark,
+      flexShrink: 0,
     },
-    meta: {
+    timestamp: {
+      fontSize: 12,
+      color: theme.textMuted,
+      flexShrink: 1,
+    },
+    notes: {
       fontSize: 12,
       color: theme.textMuted,
       marginTop: 2,
     },
-    chip: {
+    subtleMeta: {
+      fontSize: 12,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
       borderRadius: 12,
       paddingHorizontal: 9,
       paddingVertical: 4,
+      flexShrink: 0,
     },
-    chipText: {
+    inlineDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    badgeText: {
       fontSize: 11,
       fontWeight: '700',
     },

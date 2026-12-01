@@ -14,8 +14,8 @@ const OVERPASS_ENDPOINTS = [
 ];
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
-const PRIMARY_RADIUS_METERS = 5000;
-const EXPANDED_RADIUS_METERS = 15000;
+const PRIMARY_RADIUS_METERS = 15000;
+const EXPANDED_RADIUS_METERS = 30000;
 const OVERPASS_RACE_TIMEOUT_MS = 8000;
 const GENERAL_TIMEOUT_MS = 6000;
 const USER_AGENT = 'BiscoPetCare/1.0 (https://bisco.app; contact@bisco.app)';
@@ -101,7 +101,14 @@ export async function reverseGeocodeAddress(coords: Coords): Promise<string | nu
 }
 
 function parseOverpassElements(elements: OverpassElement[], center: Coords): VetResult[] {
-  return elements
+  const seenIds = new Set<number>();
+  const uniqueElements = elements.filter(el => {
+    if (seenIds.has(el.id)) return false;
+    seenIds.add(el.id);
+    return true;
+  });
+
+  return uniqueElements
     .map(el => {
       const lat = el.lat ?? el.center?.lat ?? center.lat;
       const lon = el.lon ?? el.center?.lon ?? center.lon;
@@ -173,7 +180,7 @@ async function queryOverpassMirror(
 }
 
 async function queryOverpassFast(center: Coords, radius: number): Promise<VetResult[]> {
-  const query = `[out:json][timeout:6];nwr["amenity"="veterinary"](around:${radius},${center.lat},${center.lon});out center 40;`;
+  const query = `[out:json][timeout:8];(nwr["amenity"="veterinary"](around:${radius},${center.lat},${center.lon});nwr["healthcare"="veterinarian"](around:${radius},${center.lat},${center.lon});nwr["office"="veterinary"](around:${radius},${center.lat},${center.lon});nwr["veterinary"="yes"](around:${radius},${center.lat},${center.lon}););out center 100;`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OVERPASS_RACE_TIMEOUT_MS);
@@ -306,7 +313,7 @@ async function queryNominatimFallback(center: Coords, keyword: string): Promise<
 export async function fetchVetsNear(center: Coords): Promise<VetResult[]> {
   let anyEndpointRespondedOk = false;
 
-  // 1. Fast Overpass in parallel (5 km radius)
+  // 1. Fast Overpass in parallel (15 km radius)
   try {
     const vets5km = await queryOverpassFast(center, PRIMARY_RADIUS_METERS);
     anyEndpointRespondedOk = true;
@@ -314,7 +321,7 @@ export async function fetchVetsNear(center: Coords): Promise<VetResult[]> {
       return vets5km;
     }
 
-    // Radius expansion to 15 km if 5 km returned 0
+    // Radius expansion to 30 km if 15 km returned 0
     const vets15km = await queryOverpassFast(center, EXPANDED_RADIUS_METERS);
     if (vets15km.length > 0) {
       return vets15km;

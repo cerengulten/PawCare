@@ -39,7 +39,23 @@ function keyFor(tab: TourTab, uid: string): string {
 export async function hasSeenTour(tab: TourTab): Promise<boolean> {
   try {
     const uid = await currentUserId();
-    return (await AsyncStorage.getItem(keyFor(tab, uid))) === 'true';
+    const local = (await AsyncStorage.getItem(keyFor(tab, uid))) === 'true';
+    if (local) return true;
+
+    // Check cloud profile has_completed_onboarding
+    if (uid && uid !== 'anon') {
+      const { data } = await supabase
+        .from('profiles')
+        .select('has_completed_onboarding')
+        .eq('id', uid)
+        .maybeSingle();
+      if (data?.has_completed_onboarding) {
+        // Cache locally so we don't query every time
+        await AsyncStorage.setItem(keyFor(tab, uid), 'true');
+        return true;
+      }
+    }
+    return false;
   } catch {
     return true; // never spam the tour if storage is unavailable
   }
@@ -49,6 +65,12 @@ export async function markTourSeen(tab: TourTab): Promise<void> {
   try {
     const uid = await currentUserId();
     await AsyncStorage.setItem(keyFor(tab, uid), 'true');
+    if (uid && uid !== 'anon') {
+      await supabase
+        .from('profiles')
+        .update({ has_completed_onboarding: true })
+        .eq('id', uid);
+    }
   } catch {
     /* ignore */
   }
@@ -59,6 +81,12 @@ export async function resetAllTours(): Promise<void> {
   try {
     const uid = await currentUserId();
     await AsyncStorage.multiRemove(TABS.map((t) => keyFor(t, uid)));
+    if (uid && uid !== 'anon') {
+      await supabase
+        .from('profiles')
+        .update({ has_completed_onboarding: false })
+        .eq('id', uid);
+    }
     resetListeners.forEach((fn) => fn());
   } catch {
     /* ignore */

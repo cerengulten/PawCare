@@ -5,6 +5,7 @@ import { ThemeTokens } from '../lib/themes';
 
 type Props = {
   children: string;
+  selectable?: boolean;
 };
 
 type InlineToken =
@@ -43,7 +44,7 @@ function parseInlineMarkdown(line: string): InlineToken[] {
   return tokens;
 }
 
-export default function MarkdownText({ children }: Props) {
+export default function MarkdownText({ children, selectable = true }: Props) {
   const { theme } = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -60,27 +61,27 @@ export default function MarkdownText({ children }: Props) {
     return tokens.map((tok, idx) => {
       if (tok.type === 'bold') {
         return (
-          <Text key={idx} style={styles.boldText}>
+          <Text key={idx} style={styles.boldText} selectable={selectable}>
             {tok.value}
           </Text>
         );
       }
       if (tok.type === 'italic') {
         return (
-          <Text key={idx} style={styles.italicText}>
+          <Text key={idx} style={styles.italicText} selectable={selectable}>
             {tok.value}
           </Text>
         );
       }
       if (tok.type === 'code') {
         return (
-          <Text key={idx} style={styles.codeText}>
+          <Text key={idx} style={styles.codeText} selectable={selectable}>
             {tok.value}
           </Text>
         );
       }
       return (
-        <Text key={idx} style={isHeader ? styles.headerText : undefined}>
+        <Text key={idx} style={isHeader ? styles.headerText : undefined} selectable={selectable}>
           {tok.value}
         </Text>
       );
@@ -99,7 +100,7 @@ export default function MarkdownText({ children }: Props) {
         const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
         if (headingMatch) {
           return (
-            <Text key={index} style={styles.headerText}>
+            <Text key={index} style={styles.headerText} selectable={selectable}>
               {renderInline(headingMatch[2], true)}
             </Text>
           );
@@ -110,8 +111,8 @@ export default function MarkdownText({ children }: Props) {
         if (bulletMatch) {
           return (
             <View key={index} style={styles.bulletRow}>
-              <Text style={styles.bulletDot}>•</Text>
-              <Text style={[styles.bodyText, styles.bulletBodyText]}>{renderInline(bulletMatch[2])}</Text>
+              <Text style={styles.bulletDot} selectable={selectable}>•</Text>
+              <Text style={[styles.bodyText, styles.bulletBodyText]} selectable={selectable}>{renderInline(bulletMatch[2])}</Text>
             </View>
           );
         }
@@ -121,15 +122,15 @@ export default function MarkdownText({ children }: Props) {
         if (numberedMatch) {
           return (
             <View key={index} style={styles.bulletRow}>
-              <Text style={styles.bulletNumber}>{numberedMatch[1]}</Text>
-              <Text style={[styles.bodyText, styles.bulletBodyText]}>{renderInline(numberedMatch[2])}</Text>
+              <Text style={styles.bulletNumber} selectable={selectable}>{numberedMatch[1]}</Text>
+              <Text style={[styles.bodyText, styles.bulletBodyText]} selectable={selectable}>{renderInline(numberedMatch[2])}</Text>
             </View>
           );
         }
 
         // Standard paragraph line
         return (
-          <Text key={index} style={styles.bodyText}>
+          <Text key={index} style={styles.bodyText} selectable={selectable}>
             {renderInline(line)}
           </Text>
         );

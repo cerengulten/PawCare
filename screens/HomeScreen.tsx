@@ -326,9 +326,30 @@ export default function HomeScreen({
     if (profile?.id) checkAndCreateStreakAlert(profile.id);
   }, [profile?.id]);
 
+  useEffect(() => {
+    const unsubBlur = navigation.addListener('blur', () => {
+      setShowProfile(false);
+      setShowNotifications(false);
+    });
+    const unsubTab = navigation.addListener('tabPress', () => {
+      setShowProfile(false);
+      setShowNotifications(false);
+    });
+    return () => {
+      unsubBlur();
+      unsubTab();
+    };
+  }, [navigation]);
+
   const hour = new Date().getHours();
   const greeting =
-    hour < 12 ? t('home.goodMorning') : hour < 18 ? t('home.goodAfternoon') : t('home.goodEvening');
+    hour >= 5 && hour < 12
+      ? t('home.goodMorning')
+      : hour >= 12 && hour < 17
+        ? t('home.goodAfternoon')
+        : hour >= 17 && hour < 21
+          ? t('home.goodEvening')
+          : (t('home.goodNight') || 'Good night');
   const firstName = profile?.full_name?.split(' ')[0] ?? t('home.there');
 
   if (showNotifications) {
@@ -490,9 +511,14 @@ export default function HomeScreen({
                       </TouchableOpacity>
                     </View>
                   </View>
-                  <Text style={styles.passportMeta} numberOfLines={1}>
-                    {[activeDog.breed, age].filter(Boolean).join(' · ') || 'Beloved Companion'}
-                  </Text>
+                  {(() => {
+                    const subtitle = [activeDog.breed, age].filter(Boolean).join(' · ');
+                    return subtitle ? (
+                      <Text style={styles.passportMeta} numberOfLines={1}>
+                        {subtitle}
+                      </Text>
+                    ) : null;
+                  })()}
                 </View>
               </TouchableOpacity>
             </View>
@@ -1388,7 +1414,7 @@ function makeStyles(theme: ThemeTokens, isDarkMode = false) {
     },
     content: {
       padding: 16,
-      paddingTop: 56,
+      paddingTop: Platform.OS === 'ios' ? 68 : 56,
       paddingBottom: 36,
     },
     header: {
